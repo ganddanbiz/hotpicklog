@@ -11,6 +11,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { withCodexWriter } from "./writer";
+import { planQueries, pickImage } from "./images";
 import { Pool } from "pg";
 import { allTopics, Topic } from "./topics";
 import { inferAutoTopic, AUTO_GUIDE_RULES } from "./auto-topic";
@@ -709,23 +710,29 @@ async function main() {
       const content = cleanHtml(rawContent);
       writeLog(`✍️  생성 완료 (${content.length}자)`);
 
-      // 일반 주제 글은 Unsplash 키가 없을 수 있어 네이버 이미지를 우선 사용, 없으면 Unsplash 폴백.
+      // 2026-11-30 대표님 지시: 일반 주제 글은 ChatGPT가 검색어를 정하고 사진을 직접 확인한다(scripts/images.ts, 지구촌TMI와 같은 방식).
+      // 예전엔 네이버 이미지 검색 결과를 출처 표기·확인 없이 썼다(저작권 위험, KoreaSpots 2026-11-23 사례) → 일반 주제 글에서는 쓰지 않는다.
+      // 맞는 사진이 부족하면 예전 카테고리 Unsplash 사진(검사 없음)으로 채워 발행이 멈추지 않게 한다.
       writeLog("🖼️  이미지 가져오는 중...");
-      // 자동 주제는 keywords 첫 항목이 상품명 — 이미지 검색은 그것만 쓴다
-      const imageQuery = isAuto ? topic.keywords.split(",")[0].trim() : topic.keywords || topic.title;
-      const naverImages = await fetchNaverImages(imageQuery, 3);
-      let thumbnail: { url: string } | null = null;
-      let bodyWithImages: string;
-      if (naverImages.length > 0) {
-        thumbnail = { url: naverImages[0].url };
-        const inline = naverImages.slice(1, 3).map(n => ({ url: n.url, attribution: "" }));
-        bodyWithImages = injectImagesIntoContent(content, inline);
-      } else {
-        const usedIds = await getUsedImageIds();
-        const uns = await fetchUnsplashImages(topic.category, 3, usedIds);
-        thumbnail = uns[0] ?? null;
-        bodyWithImages = injectImagesIntoContent(content, uns.slice(1, 3));
+      const usedIds = await getUsedImageIds();
+      const headings = [...content.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
+      const slotHeads = headings.slice(0, 2);
+      const fallbackQuery = CATEGORY_QUERY[topic.category] ?? "product shopping lifestyle";
+      const q = planQueries(topic.title, slotHeads, fallbackQuery);
+      writeLog(`🔎 사진 검색어: 대표 "${q.thumb}" · ${q.sections.map((x) => `"${x}"`).join(", ")}`);
+      let thumbnail: { url: string } | null = await pickImage(q.thumb, `글 제목: 「${topic.title}」 (대표 이미지)`, usedIds, writeLog);
+      const inline: UnsplashResult[] = [];
+      for (let i = 0; i < slotHeads.length; i++) {
+        const img = await pickImage(q.sections[i], `글 제목: 「${topic.title}」\n이 칸의 소제목: 「${slotHeads[i]}」`, usedIds, writeLog);
+        if (img) inline.push(img);
       }
+      if (!thumbnail || inline.length < slotHeads.length) {
+        const old = await fetchUnsplashImages(topic.category, 3, usedIds);
+        if (!thumbnail) thumbnail = old.shift() ?? null;
+        while (inline.length < slotHeads.length && old.length) inline.push(old.shift()!);
+        writeLog("⚠️  맞는 사진이 부족해 일부 칸을 카테고리 사진(검사 없음)으로 채움");
+      }
+      const bodyWithImages = injectImagesIntoContent(content, inline);
       const contentWithImages = coupangTopBanner() + bodyWithImages;
       if (thumbnail) writeLog(`🖼️  썸네일: ${thumbnail.url}`);
 
