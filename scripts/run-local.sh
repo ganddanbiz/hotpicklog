@@ -3,7 +3,9 @@
 # 2026-11-14 GitHub Actions(daily-post.yml)에서 맥미니 로컬 실행으로 이전. 워크플로는 수동 예비용.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-MEDIA="$HOME/My World/Media"
+# 2026-12-04 폴더정리 대비: 맨 위 폴더(공용 .env)는 표지 파일 .myworld-root 를 위로 올라가며 찾는다. 없으면 예전 위치.
+MEDIA="$(pwd)"; while [ "$MEDIA" != "/" ] && [ ! -f "$MEDIA/.myworld-root" ]; do MEDIA="$(dirname "$MEDIA")"; done
+[ -f "$MEDIA/.myworld-root" ] || MEDIA="$HOME/My World/Media"
 export PATH="$HOME/.local/bin:$HOME/.nvm/versions/node/v24.18.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 echo "── $(date '+%F %T') 실행 (deuktem)"
 
