@@ -7,10 +7,10 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/bin/bash</string>
-		<string>/Users/kimjunsik/My World/Media/Blog/득템로그/scripts/run-local.sh</string>
+		<string>/Users/kimjunsik/My World/10_미디어/블로그_한국어/득템로그/scripts/run-local.sh</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/kimjunsik/My World/Media/Blog/득템로그</string>
+	<string>/Users/kimjunsik/My World/10_미디어/블로그_한국어/득템로그</string>
 	<key>StandardOutPath</key>
 	<string>/Users/kimjunsik/Library/Logs/aios-deuktem.log</string>
 	<key>StandardErrorPath</key>
