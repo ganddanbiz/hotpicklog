@@ -11,6 +11,7 @@ import { spawnSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { pathToFileURL } from "url";
 
 // 토큰 A단계(2026-11-26): AI 호출 1번마다 ~/Library/Logs/aios-usage.jsonl에 한 줄 기록. 기록 실패는 무시(발행에 영향 없음).
 function aiSpawn(job: string, bin: string, args: string[], opts: any): any {
@@ -158,7 +159,61 @@ ${what}
 }
 
 /** 검색어로 후보를 받아 맞는 첫 사진. 판정이 안 되면 첫 후보, 다 탈락이면 null. */
+// ── 공용 이미지검색 (2026-12-05, Claude 작성) ──────────────────────────────
+// ~/My World/00_운영/공용도구/이미지검색 이 있으면 사진 고르기·판정(2회 YES)·출처는 공용 도구가 맡는다.
+// 판정 통과 사진은 Neon ai_images 에 넣고 /img/<id> 로 보여 준다. 끄기: SHARED_IMAGE_SEARCH=0.
+// 공용 도구가 있는데 실패·보류면 그 칸은 비운다(검사 안 된 사진으로 되돌아가지 않음).
+type SharedQuery = (text: string, params: unknown[]) => Promise<any[]>;
+let shared: { site: string; slug: string; query: SharedQuery } | null = null;
+let sharedLoading: Promise<any> | null = null;
+export function useSharedImages(site: string, slug: string, query: SharedQuery): void { shared = { site, slug, query }; }
+function myWorldRoot(): string | null {
+  for (let d = process.cwd(); ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, ".myworld-root"))) return d;
+    if (path.dirname(d) === d) return null;
+  }
+}
+async function sharedModule(): Promise<any | null> {
+  if (process.env.SHARED_IMAGE_SEARCH === "0" || !shared) return null;
+  const root = myWorldRoot();
+  const file = root && path.join(root, "00_운영", "공용도구", "이미지검색", "사이트용.mjs");
+  if (!file || !fs.existsSync(file)) return null;
+  sharedLoading ||= import(pathToFileURL(file).href).catch(() => ({}));
+  return sharedLoading;
+}
+async function storeJpeg(query: SharedQuery, slug: string, jpg: { bytes: Buffer; width: number; height: number }, note: string): Promise<string> {
+  await query(`create table if not exists ai_images (
+    id bigserial primary key, post_slug text, bytes bytea not null, mime text not null default 'image/jpeg',
+    width int, height int, prompt text, created_at timestamptz not null default now())`, []);
+  const rows = await query(
+    "insert into ai_images (post_slug, bytes, mime, width, height, prompt) values ($1, $2::bytea, 'image/jpeg', $3, $4, $5) returning id",
+    [slug, "\\x" + jpg.bytes.toString("hex"), jpg.width, jpg.height, note.slice(0, 2000)]);
+  return `/img/${rows[0].id}`;
+}
+/** undefined = 공용 검색 꺼짐(예전 경로). null = 칸 비움. */
+async function sharedPick(query: string, what: string, log: (m: string) => void): Promise<ImageResult | null | undefined> {
+  const mod = await sharedModule();
+  if (!mod || !shared) return undefined;
+  if (typeof mod.사진하나 !== "function") { log(`   (공용 이미지검색을 불러오지 못함 — 사진 칸 비움) "${query}"`); return null; }
+  try {
+    const korean = /한국|국내|서울|부산|제주|조선|고려|한옥|한식|김치/.test(what);
+    const r = await mod.사진하나({ 사이트: shared.site, 대상: what, en: query, ko: "", 한국대상: korean, 언어: "ko" });
+    if ((r.상태 === "사진" || r.상태 === "AI") && r.jpg) {
+      const url = await storeJpeg(shared.query, shared.slug, r.jpg, `${r.출처} ${r.원본주소 || ""}`);
+      log(`   ✅ 공용 검색 ${r.출처} "${query}" → ${url}`);
+      return { url, attribution: r.AI여부 ? "AI 생성 이미지" : r.크레딧_html };
+    }
+    log(`   (공용 검색 ${r.상태}${r.상태 === "보류" ? " — 판정 불가" : ""} — 사진 칸 비움) "${query}"`);
+    return null;
+  } catch (e) {
+    log(`   (공용 검색 실패 — 사진 칸 비움) "${query}": ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+    return null;
+  }
+}
+
 export async function pickImage(query: string, what: string, used: Set<string>, log: (m: string) => void): Promise<ImageResult | null> {
+  const viaShared = await sharedPick(query, what, log);
+  if (viaShared !== undefined) return viaShared;
   const cands = [...await unsplash(query, 2, used), ...await pexels(query, 2, used)];
   for (const c of cands) {
     const ok = await fits(c, what);

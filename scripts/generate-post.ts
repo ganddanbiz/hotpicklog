@@ -11,7 +11,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { withCodexWriter } from "./writer";
-import { planQueries, pickImage } from "./images";
+import { planQueries, pickImage, useSharedImages } from "./images";
 import { Pool } from "pg";
 import { allTopics, Topic } from "./topics";
 import { inferAutoTopic, AUTO_GUIDE_RULES } from "./auto-topic";
@@ -637,13 +637,8 @@ async function main() {
         content = injectProductImages(content, naverImages, product.name, product.url);
         writeLog(`🖼️  상품 이미지 ${naverImages.length}장 삽입 완료`);
       } else {
-        // 폴백: Unsplash (API 키 있을 때)
-        const usedIds = await getUsedImageIds();
-        const fallbackImages = await fetchUnsplashImages(product.category, 5, usedIds);
-        if (fallbackImages.length) {
-          content = injectImagesIntoContent(content, fallbackImages);
-          writeLog(`🖼️  Unsplash 폴백 이미지 ${fallbackImages.length}장 삽입`);
-        }
+        // 2026-12-05: 상품 이미지가 없을 때 검사 안 된 Unsplash 사진으로 채우던 폴백 제거(사진 규칙) — 그 글은 사진 없이 둔다.
+        writeLog("🖼️  상품 이미지 없음 — 사진 없이 진행(검사 안 된 대체 사진은 쓰지 않음)");
       }
 
       // 요약문은 쿠팡 배너를 붙이기 전에 뽑는다 (배너 문구가 검색 요약·홈 카드에 나오던 문제)
@@ -712,9 +707,10 @@ async function main() {
 
       // 2026-11-30 대표님 지시: 일반 주제 글은 ChatGPT가 검색어를 정하고 사진을 직접 확인한다(scripts/images.ts, 지구촌TMI와 같은 방식).
       // 예전엔 네이버 이미지 검색 결과를 출처 표기·확인 없이 썼다(저작권 위험, KoreaSpots 2026-11-23 사례) → 일반 주제 글에서는 쓰지 않는다.
-      // 맞는 사진이 부족하면 예전 카테고리 Unsplash 사진(검사 없음)으로 채워 발행이 멈추지 않게 한다.
+      // 맞는 사진이 부족하면 그 칸은 비운다(12-05부터 검사 안 된 카테고리 사진은 쓰지 않음).
       writeLog("🖼️  이미지 가져오는 중...");
       const usedIds = await getUsedImageIds();
+      useSharedImages("deuktem", topic.slug, (text, params) => pool.query(text, params).then((r) => r.rows));
       const headings = [...content.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
       const slotHeads = headings.slice(0, 2);
       const fallbackQuery = CATEGORY_QUERY[topic.category] ?? "product shopping lifestyle";
@@ -726,12 +722,7 @@ async function main() {
         const img = await pickImage(q.sections[i], `글 제목: 「${topic.title}」\n이 칸의 소제목: 「${slotHeads[i]}」`, usedIds, writeLog);
         if (img) inline.push(img);
       }
-      if (!thumbnail || inline.length < slotHeads.length) {
-        const old = await fetchUnsplashImages(topic.category, 3, usedIds);
-        if (!thumbnail) thumbnail = old.shift() ?? null;
-        while (inline.length < slotHeads.length && old.length) inline.push(old.shift()!);
-        writeLog("⚠️  맞는 사진이 부족해 일부 칸을 카테고리 사진(검사 없음)으로 채움");
-      }
+      // 2026-12-05: 맞는 사진이 없는 칸을 검사 안 된 카테고리 사진으로 채우지 않는다(사진 규칙). 사진이 모자라면 아래에서 발행을 미루고 다음 실행 때 다시 찾는다.
       const bodyWithImages = injectImagesIntoContent(content, inline);
       const contentWithImages = coupangTopBanner() + bodyWithImages;
       if (thumbnail) writeLog(`🖼️  썸네일: ${thumbnail.url}`);
