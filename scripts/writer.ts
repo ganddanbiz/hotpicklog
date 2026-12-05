@@ -69,8 +69,19 @@ function codexLimitedToday(): boolean { // 토큰 C단계: 오늘 Codex 한도 �
   try { const l = JSON.parse(fs.readFileSync(path.join(os.homedir(), "Library/Logs/aios-limit.json"), "utf8")).codex; return !!l && Date.now() < l.until; } catch { return false; }
 }
 
+// 2026-12-05 AI 배분(컨트롤타워/배분.js가 1시간마다 쓰는 ~/Library/Logs/aios-배분.json): 집필 중 Claude 몫만큼 확률로 Claude가 바로 쓴다.
+// 파일이 없거나 3시간 넘게 오래되면 예전처럼 Codex(한도 신호만 확인).
+function allocClaude(): boolean {
+  try {
+    const r = JSON.parse(fs.readFileSync(path.join(os.homedir(), "Library/Logs/aios-배분.json"), "utf8"));
+    if (Date.now() - Date.parse(r.at) > 3 * 36e5) return false;
+    return Math.random() < Number(r?.작업?.집필?.claude || 0);
+  } catch { return false; }
+}
+
 function runCodex(prompt: string, tag: string): string {
   if (codexLimitedToday()) throw new Error("오늘 Codex 한도 신호가 있어 건너뜀");
+  if (allocClaude()) throw new Error("AI 배분: 이번 글은 Claude가 씀");
   // Desktop 밖 임시 폴더에서 돌린다 (컨트롤타워 절대 규칙 10)
   const work = path.join(os.tmpdir(), "aios-headless", tag);
   fs.mkdirSync(work, { recursive: true });
