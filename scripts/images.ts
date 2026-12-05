@@ -162,7 +162,8 @@ export async function pickImage(query: string, what: string, used: Set<string>, 
   const cands = [...await unsplash(query, 2, used), ...await pexels(query, 2, used)];
   for (const c of cands) {
     const ok = await fits(c, what);
-    if (ok === null) { used.add(c.url.split("?")[0]); log(`   (판정 불가 — 검사 없이 사용) "${query}"`); return c; }
+    // 2026-12-05: Codex 중지 기간 — 판정 불가면 확인 안 된 사진을 쓰지 않고 칸을 비운다 (사진 규칙)
+    if (ok === null) { log(`   (판정 불가 — 사진 칸 비움) "${query}"`); return null; }
     if (ok) { used.add(c.url.split("?")[0]); return c; }
   }
   log(`   🚫 "${query}" 후보 ${cands.length}장 모두 안 맞음`);
