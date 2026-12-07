@@ -178,7 +178,7 @@ function injectImagesIntoContent(html: string, images: UnsplashResult[]): string
       : "";
     const figure = [
       `<figure style="margin:1.75em 0;position:relative;display:block;">`,
-      `<img src="${img.url}" alt="관련 이미지" loading="lazy"`,
+      `<img src="${img.url}" alt="${String((img as any).alt || "관련 이미지").replace(/"/g, "&quot;")}" loading="lazy"`,
       ` style="width:100%;max-height:400px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block;" />`,
       caption,
       `</figure>`,

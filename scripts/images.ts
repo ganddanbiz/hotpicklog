@@ -43,7 +43,7 @@ function aiSpawn(job: string, bin: string, args: string[], opts: any): any {
 }
 
 
-export interface ImageResult { url: string; attribution: string }
+export interface ImageResult { url: string; attribution: string; alt?: string }
 
 const CODEX = [process.env.CODEX_BIN, path.join(os.homedir(), ".local/bin/codex"), "/opt/homebrew/bin/codex"]
   .find((p) => p && fs.existsSync(p));
@@ -201,7 +201,7 @@ async function sharedPick(query: string, what: string, log: (m: string) => void)
     if ((r.상태 === "사진" || r.상태 === "AI") && r.jpg) {
       const url = await storeJpeg(shared.query, shared.slug, r.jpg, `${r.출처} ${r.원본주소 || ""}`);
       log(`   ✅ 공용 검색 ${r.출처} "${query}" → ${url}`);
-      return { url, attribution: r.AI여부 ? "AI 생성 이미지" : r.크레딧_html };
+      return { url, attribution: r.AI여부 ? "AI 생성 이미지" : r.크레딧_html, alt: query }; // 판정이 이 검색어와 맞다고 본 사진 — 검수관이 사진 내용을 알 수 있게 alt로
     }
     log(`   (공용 검색 ${r.상태}${r.상태 === "보류" ? " — 판정 불가" : ""} — 사진 칸 비움) "${query}"`);
     return null;
