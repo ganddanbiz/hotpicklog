@@ -72,10 +72,27 @@ function codex(prompt: string, effort: "low" | "medium", image?: string): string
   }
 }
 
+// 2026-12-08: Codex가 한도·중지로 안 되면 검색어 정하기를 Claude(구독)로 — 예전엔 대체 검색어 하나로 채워져
+// 지구촌TMI가 "world news people street crowd"만 찾다 사진 0장 → 발행 중단(12-08).
+function claudeText(prompt: string): string {
+  const bin = [path.join(os.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude"].find((p) => fs.existsSync(p));
+  if (!bin) throw new Error("claude unavailable");
+  fs.mkdirSync(WORK, { recursive: true });
+  const env: any = { ...process.env, PATH: `${path.dirname(bin)}:/opt/homebrew/bin:/usr/bin:/bin` };
+  delete env.ANTHROPIC_API_KEY;
+  const r = spawnSync(bin, ["-p", "--model", "claude-haiku-5-5", "--max-turns", "1", "--disallowedTools", "Bash Edit Write Read Glob Grep WebSearch WebFetch Task"],
+    { input: prompt, encoding: "utf8", timeout: 3 * 60_000, cwd: WORK, env });
+  if (r.status !== 0 || !String(r.stdout || "").trim()) throw new Error(`claude exit ${r.status}`);
+  return String(r.stdout).trim();
+}
+function queryText(prompt: string): string {
+  if (!codexDown) { try { return codex(prompt, "low"); } catch { /* 아래 Claude로 */ } }
+  return claudeText(prompt);
+}
+
 /** 제목·소제목마다 영어 사진 검색어. 실패하면 fallback 하나로 채운다. */
 export function planQueries(title: string, headings: string[], fallback: string): { thumb: string; sections: string[] } {
   const plain = { thumb: fallback, sections: headings.map(() => fallback) };
-  if (codexDown) return plain;
   const prompt = `한국어 블로그 글에 넣을 스톡 사진(Unsplash·Pexels)을 찾으려 한다. 제목과 각 소제목에 대해
 사진으로 실제로 보일 수 있는 구체적인 대상을 영어 검색어(2~5단어)로 하나씩 정해라.
 - 글이 다루는 바로 그 대상을 찍은 사진이어야 한다(문어 글이면 "octopus camouflage reef", 지하철 글이면 "tokyo subway platform").
@@ -85,7 +102,7 @@ export function planQueries(title: string, headings: string[], fallback: string)
 ${headings.map((h, i) => `${i + 1}. ${h}`).join("\n")}
 JSON만 출력: {"thumb": "...", "sections": ["...", ...]} (sections는 정확히 ${headings.length}개)`;
   try {
-    const j = JSON.parse(codex(prompt, "low").match(/\{[\s\S]*\}/)?.[0] ?? "{}");
+    const j = JSON.parse(queryText(prompt).match(/\{[\s\S]*\}/)?.[0] ?? "{}");
     const clean = (x: unknown) => String(x || "").replace(/[^a-zA-Z0-9 '-]/g, " ").replace(/\s+/g, " ").trim();
     const sections = Array.isArray(j.sections) ? j.sections.map(clean) : [];
     return { thumb: clean(j.thumb) || fallback, sections: headings.map((_, i) => sections[i] || fallback) };
