@@ -105,6 +105,24 @@ function runCodex(prompt: string, tag: string): string {
   return text;
 }
 
+// 12-08 대표님: 글 내용은 Sonnet. 구독 토큰의 SDK 직접 호출은 Sonnet이 429라, claude -p(Claude Code)로 부른다.
+// claude가 없거나(클라우드 예비 실행) 실패하면 호출부의 원래 모델(SDK)로 넘어간다.
+function runClaudeSonnet(prompt: string): string {
+  const local = path.join(os.homedir(), ".local/bin/claude");
+  const cwd = path.join(os.tmpdir(), "aios-headless");
+  fs.mkdirSync(cwd, { recursive: true });
+  const env = { ...process.env };
+  delete env.ANTHROPIC_API_KEY; delete env.BLOG_ANTHROPIC_API_KEY; // 구독 인증만
+  const r = spawnSync(fs.existsSync(local) ? local : "claude",
+    ["-p", "--output-format", "json", "--model", "claude-sonnet-5-5", "--effort", "medium",
+     "--allowedTools", "WebSearch",
+     "--disallowedTools", "Bash", "Edit", "Write", "Read", "Glob", "Grep", "WebFetch", "Task", "NotebookEdit"],
+    { cwd, env, input: prompt, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 64 << 20 });
+  const res = JSON.parse(r.stdout || "{}");
+  if (r.status !== 0 || res.is_error || !String(res.result || "").trim()) throw new Error(`claude -p 실패(${r.status}) ${String(res.result || "").slice(0, 120)}`);
+  return String(res.result).trim().replace(/^```(?:json|html)?\s*|\s*```$/g, "");
+}
+
 /** Claude 클라이언트를 받아, messages.create만 Codex 우선으로 바꾼 클라이언트를 돌려준다. */
 export function withCodexWriter<T extends { messages: { create: CreateFn } }>(client: T, tag: string): T {
   const mode = (process.env.WRITER || "codex").toLowerCase();
@@ -121,7 +139,14 @@ export function withCodexWriter<T extends { messages: { create: CreateFn } }>(cl
     } catch (e: any) {
       console.log(`⚠️  Codex 집필 실패 → Claude로 대신 씀: ${String(e?.message || e).slice(0, 200)}`);
       const t1 = Date.now();
-      const res = await claudeCreate(params, ...rest);
+      let res: any;
+      try {
+        res = { content: [{ type: "text", text: runClaudeSonnet(promptOf(params)) }], model: "claude-sonnet-5-5", role: "assistant", stop_reason: "end_turn" };
+        console.log("✍️  집필: Claude Sonnet");
+      } catch (e2: any) {
+        console.log(`⚠️  Sonnet 실패 → 원래 모델로: ${String(e2?.message || e2).slice(0, 160)}`);
+        res = await claudeCreate(params, ...rest);
+      }
       try { // 토큰 A단계: Claude가 대신 쓴 경우도 기록
         const u = res?.usage || {};
         const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
