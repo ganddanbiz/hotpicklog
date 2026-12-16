@@ -183,7 +183,7 @@ function injectImagesIntoContent(html: string, images: UnsplashResult[]): string
       caption,
       `</figure>`,
     ].join("");
-    parts[i] = parts[i] + figure;
+    parts[i] = figure + parts[i]; // </h2> 바로 뒤 — 끝에 붙이면 다음 <h2> 안에 들어간다(2026-12-16)
   }
 
   return parts.join(DELIMITER);
@@ -284,12 +284,12 @@ function injectProductImages(html: string, images: NaverImage[], productName: st
   const parts = html.split(DELIMITER);
 
   // 첫 번째 이미지: 글 최상단 (상품 링크 연결)
-  parts[0] = parts[0] + buildImageFigure(images[0], productName, "eager", productUrl);
+  parts[0] = buildImageFigure(images[0], productName, "eager", productUrl) + parts[0]; // 글 맨 앞 — 끝에 붙이면 첫 <h2> 안에 들어간다(2026-12-16)
 
   // 나머지 이미지: h2 섹션마다 순서대로 (상품 링크 연결)
   let imgIdx = 1;
   for (let i = 1; i < parts.length && imgIdx < images.length; i++) {
-    parts[i] = parts[i] + buildImageFigure(images[imgIdx], `${productName} 이미지 ${imgIdx + 1}`, "lazy", productUrl);
+    parts[i] = buildImageFigure(images[imgIdx], `${productName} 이미지 ${imgIdx + 1}`, "lazy", productUrl) + parts[i]; // </h2> 바로 뒤(2026-12-16)
     imgIdx++;
   }
 

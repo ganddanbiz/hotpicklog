@@ -156,7 +156,7 @@ function injectImagesIntoContent(html: string, images: UnsplashResult[]): string
       `</figcaption></figure>`,
     ].join("");
 
-    parts[partIdx] = parts[partIdx] + figure;
+    parts[partIdx] = figure + parts[partIdx]; // </h2> 바로 뒤(2026-12-16)
   }
 
   return parts.join(DELIMITER);
