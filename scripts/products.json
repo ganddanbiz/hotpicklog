@@ -754,5 +754,68 @@
     "keywords": "더자리,마이블랭킷,극세사,담요",
     "used": true,
     "slug": "product-081"
+  },
+  {
+    "id": 82,
+    "name": "커피 보온 텀블러 500 휴대용 원터치 스텐 보냉",
+    "url": "https://link.coupang.com/a/jwSdvS6xFs",
+    "category": "주방",
+    "keywords": "커피,보온,텀블러,휴대용,원터치",
+    "used": false,
+    "slug": "product-082"
+  },
+  {
+    "id": 83,
+    "name": "루미즈 거실 구름 실내화 슬리퍼",
+    "url": "https://link.coupang.com/a/jwShuBvRu0",
+    "category": "생활",
+    "keywords": "루미즈,거실,구름,실내화,슬리퍼",
+    "used": false,
+    "slug": "product-083"
+  },
+  {
+    "id": 84,
+    "name": "리빙도감 5세대 스마트폰 터치 겨울 방한 장갑",
+    "url": "https://link.coupang.com/a/jwSkA1hgcu",
+    "category": "패션잡화",
+    "keywords": "리빙도감,5세대,스마트폰,터치,겨울",
+    "used": false,
+    "slug": "product-084"
+  },
+  {
+    "id": 85,
+    "name": "바세린 립테라피 스틱",
+    "url": "https://link.coupang.com/a/jwSni36sOO",
+    "category": "뷰티",
+    "keywords": "바세린,립테라피,스틱",
+    "used": false,
+    "slug": "product-085"
+  },
+  {
+    "id": 86,
+    "name": "코멧 홈 양면 극세사 블랭킷",
+    "url": "https://link.coupang.com/a/jwSqjDWHnM",
+    "category": "생활",
+    "keywords": "코멧,양면,극세사,블랭킷",
+    "used": false,
+    "slug": "product-086"
+  },
+  {
+    "id": 87,
+    "name": "코멧 홈 베이직 차렵이불",
+    "url": "https://link.coupang.com/a/jwSsAEBXCS",
+    "category": "생활",
+    "keywords": "코멧,베이직,차렵이불",
+    "used": false,
+    "slug": "product-087"
+  },
+  {
+    "id": 88,
+    "name": "올라운드 창문 샷시 틈막이 문풍지 3m",
+    "url": "https://link.coupang.com/a/jwSuIwgYEe",
+    "category": "생활용품",
+    "keywords": "올라운드,창문,샷시,틈막이,문풍지",
+    "used": false,
+    "slug": "product-088"
   }
 ]
