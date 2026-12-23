@@ -181,9 +181,10 @@ ${what}
 // 판정 통과 사진은 Neon ai_images 에 넣고 /img/<id> 로 보여 준다. 끄기: SHARED_IMAGE_SEARCH=0.
 // 공용 도구가 있는데 실패·보류면 그 칸은 비운다(검사 안 된 사진으로 되돌아가지 않음).
 type SharedQuery = (text: string, params: unknown[]) => Promise<any[]>;
-let shared: { site: string; slug: string; query: SharedQuery } | null = null;
+let shared: { site: string; slug: string; query: SharedQuery; title?: string } | null = null;
 let sharedLoading: Promise<any> | null = null;
-export function useSharedImages(site: string, slug: string, query: SharedQuery): void { shared = { site, slug, query }; }
+// title(12-23): 공용 판정이 "그 글·소제목에 맞는 사진인가"도 본다(사진 보류 반복 대책)
+export function useSharedImages(site: string, slug: string, query: SharedQuery, title = ""): void { shared = { site, slug, query, title }; }
 function myWorldRoot(): string | null {
   for (let d = process.cwd(); ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, ".myworld-root"))) return d;
@@ -214,7 +215,10 @@ async function sharedPick(query: string, what: string, log: (m: string) => void)
   if (typeof mod.사진하나 !== "function") { log(`   (공용 이미지검색을 불러오지 못함 — 사진 칸 비움) "${query}"`); return null; }
   try {
     const korean = /한국|국내|서울|부산|제주|조선|고려|한옥|한식|김치/.test(what);
-    const r = await mod.사진하나({ 사이트: shared.site, 대상: what, en: query, ko: "", 한국대상: korean, 언어: "ko" });
+    const 글 = shared.title || what.match(/글 제목: 「([^」]+)」/)?.[1] || "";
+    const 소제목 = what.match(/소제목: 「([^」]+)」/)?.[1] || "";
+    const 문맥 = 글 || 소제목 ? { 글, 소제목 } : null;
+    const r = await mod.사진하나({ 사이트: shared.site, 대상: what, en: query, ko: "", 한국대상: korean, 언어: "ko", ...(문맥 ? { 문맥 } : {}) });
     if ((r.상태 === "사진" || r.상태 === "AI") && r.jpg) {
       const url = await storeJpeg(shared.query, shared.slug, r.jpg, `${r.출처} ${r.원본주소 || ""}`);
       log(`   ✅ 공용 검색 ${r.출처} "${query}" → ${url}`);

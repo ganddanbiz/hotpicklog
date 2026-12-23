@@ -710,7 +710,7 @@ async function main() {
       // 맞는 사진이 부족하면 그 칸은 비운다(12-05부터 검사 안 된 카테고리 사진은 쓰지 않음).
       writeLog("🖼️  이미지 가져오는 중...");
       const usedIds = await getUsedImageIds();
-      useSharedImages("deuktem", topic.slug, (text, params) => pool.query(text, params).then((r) => r.rows));
+      useSharedImages("deuktem", topic.slug, (text, params) => pool.query(text, params).then((r) => r.rows), topic.title);
       const headings = [...content.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
       const slotHeads = headings.slice(0, 2);
       const fallbackQuery = CATEGORY_QUERY[topic.category] ?? "product shopping lifestyle";
